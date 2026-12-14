@@ -3,7 +3,7 @@
   Replaces vodka.exe with this build (vodka-win64\vodka.exe next to this script, else downloaded), sets its
   switches, the game's picture settings and the launcher's settings, and keeps a backup of everything it changes.
 
-  Needs: VODKA v0.6.3 installed and its launcher run once (game folder set). Best on an NVIDIA RTX card.
+  Built on VODKA v0.6.3: needs the official v0.6.3 package, its launcher run once (game folder set). Best on an NVIDIA RTX card.
   Run (PowerShell):   powershell -ExecutionPolicy Bypass -File .\install-vodka-6gb.ps1
   Folder not found:   ... -File .\install-vodka-6gb.ps1 -VodkaDir 'D:\vodka-win64'
   Undo everything:    ... -File .\install-vodka-6gb.ps1 -Undo
@@ -12,13 +12,13 @@
 param(
     [string]$VodkaDir,
     [switch]$Undo,
-    [string]$From = 'https://raw.githubusercontent.com/sliver-exes/vodka-6gb/v1.0-3f9eb90',   # used when vodka-win64\vodka.exe is not next to this script
+    [string]$From = 'https://raw.githubusercontent.com/sliver-exes/vodka-6gb/v2.0-a5009a7',   # used when vodka-win64\vodka.exe is not next to this script
     [string]$AppDataDir = $env:APPDATA,    # test hook
     [switch]$SkipEnv                       # test hook: leave the user environment alone
 )
 $ErrorActionPreference = 'Stop'
 
-$exeSha256 = '6EA959E570E0679B5C2B896E3AE2AB1D4A51AA8871ED2A26CBFD8BD587D1203E'
+$exeSha256 = 'FA8DBD81BAC2F4F9EEDC2D6B4B3C7B27F9DDFF4EE2694700EBE1A66D974820DD'
 $vodkaData = Join-Path $AppDataDir 'app.skuza.vodka'
 $settingsIni = Join-Path $vodkaData 'data\7952987A\settings.ini'
 $launcherCfg = Join-Path $vodkaData 'launcher-config.json'
@@ -39,7 +39,15 @@ $switches = [ordered]@{
     MIMALLOC_PURGE_DELAY = '10'; LARP_DSTORAGE_CACHE_GB = '20'; LARP_PIPELINE_BANNER = 'startup'
     LARP_PRELOAD_THREADS = [string][math]::Min(8, [math]::Max(2, $cores - 2))
     LARP_LAPTOP_STORE_ZLIB = '48'   # GB of decoded-texture store on C:; lowered below when C: is short
-    LARP_DRIVER_CACHE_TRIM = 'quiet'; LARP_LAPTOP_GEOMETRY_CHUNK_KB = '1024'
+    LARP_DRIVER_CACHE_TRIM = 'quiet'; LARP_LAPTOP_GEOMETRY_CHUNK_KB = '256'
+    # v2
+    LARP_LAPTOP_HEAP_REUSE = '1'; LARP_LAPTOP_NO_THIN = '1'; LARP_LAPTOP_COPY_IDLE = '1'
+    LARP_LAPTOP_NVAPI_CPU_VRAM = '1'; LARP_OBJECT_DIRECT = '1'; LARP_HEAP_DIRECT = '1'; LARP_LAPTOP_CVV_GIVEBACK = '1'
+    LARP_LAPTOP_PLACE_MAP = '1'; LARP_LAPTOP_TEX_KEEP = '1'; LARP_LAPTOP_TEX_3D_LAYOUT = '1'; LARP_LAPTOP_LANE_PAIRS = '1'
+    LARP_LAPTOP_INPUT_FIXES = '1'; LARP_LAPTOP_PREP_MEM_KEEP = '1'; LARP_LAPTOP_PREP_RESUME = '1'; LARP_LAPTOP_COLD_BLOBS = '1'
+    LARP_LAPTOP_HEAP_PASS_AT_SUBMIT = '1'; LARP_LAPTOP_HEAP_PASS_FAST = '1'; LARP_LAPTOP_TABLE_CACHE = '1'
+    LARP_LAPTOP_MEMO_RANGES = '1'; LARP_LAPTOP_INPUT_RANGES = '1'; LARP_LAPTOP_STATE_HOIST = '1'; LARP_LAPTOP_DROP_SAME = '1'
+    LARP_LAPTOP_KEY_STYLE = '1'
 }
 
 function Find-Vodka {
@@ -101,13 +109,14 @@ if ($Undo) {
     'Undone: original vodka.exe, settings, launcher settings and switches are back.'; return
 }
 
-$ver = (Get-Item (Join-Path $VodkaDir 'vodka-launcher.exe')).VersionInfo.ProductVersion
-if ($ver -ne '0.6.3') { throw "This build needs VODKA v0.6.3; found launcher version '$ver' in $VodkaDir." }
+# vodka.exe and the launcher/shader files must come from the same VODKA version (v0.7.2 changed the shader cache format)
+$ver = (Get-Item (Join-Path $VodkaDir 'vodka-launcher.exe') -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
+if ($ver -ne '0.6.3') { Write-Warning "This build is made for the official VODKA v0.6.3 package; the launcher in $VodkaDir says '$ver'. It may not work with other versions." }
 if (-not (Test-Path $launcherCfg)) { throw 'Run the VODKA launcher once (set the game folder), close it, then run this again.' }
-if (Test-Path "$state\undo.json") { throw "Already installed (backup in $state). Run with -Undo first to install again." }
+if (Test-Path "$state\undo.json") { throw "Already installed (backup in $state). Run undo.cmd first (it also undoes v1), then install.cmd again." }
 
 $shRoot = Join-Path $VodkaDir 'shader-replace'   # VODKA v0.6.3's own shader set: this build uses it unchanged
-if (-not (Test-Path $shRoot)) { throw "$shRoot is missing: reinstall VODKA v0.6.3." }
+if (-not (Test-Path $shRoot)) { Write-Warning "$shRoot is missing: the launcher's shader setting is left as it is."; $shRoot = $null }
 
 # vodka.exe: from the repo ZIP next to this script, else downloaded; checked against its SHA-256 either way
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('vodka-6gb-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -143,7 +152,7 @@ Set-IniPicture $settingsIni $pic
 
 # 3. launcher settings
 $cfg = Get-Content $launcherCfg -Raw | ConvertFrom-Json
-$cfg.paths | Add-Member shaderReplace $shRoot -Force   # works whether or not the launcher wrote the key
+if ($shRoot) { $cfg.paths | Add-Member shaderReplace $shRoot -Force }   # works whether or not the launcher wrote the key
 foreach ($kv in @{ dlssPreset = 'M'; useMfgUnlocker = $true; perfOverlay = $false; hidePipelineBanner = $false; skipIntro = $true; mipBias = $null }.GetEnumerator()) {
     if ($cfg.launch.PSObject.Properties[$kv.Key]) { $cfg.launch.($kv.Key) = $kv.Value } else { $cfg.launch | Add-Member $kv.Key $kv.Value }
 }
