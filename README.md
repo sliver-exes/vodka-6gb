@@ -84,7 +84,7 @@ Manual install: copy the `vodka-win64` folder of this repo over your VODKA folde
 
 ## How it's built
 
-- Source: fork of [skuza-oss/vodka](https://github.com/skuza-oss/vodka) v0.6.3 with these changes, commit `3f9eb90`. The full source of this exact build is the release asset [`vodka-6gb-src.tar.gz`](https://github.com/sliver-exes/vodka-6gb/releases/tag/v1.0-3f9eb90). The author's private test notes are left out; nothing needed to build is.
+- Source: fork of [skuza-oss/vodka](https://github.com/skuza-oss/vodka) v0.6.3 with these changes, commit `3f9eb90`. The full source of this exact build is in [`source-code/`](source-code/): `vodka-6gb-src.zip` (AES-256), password in `source-code/PASSWORD.txt`.
 - Toolchain: Windows Server 2022, Visual Studio 2022 Build Tools (MSVC x64, Windows 11 SDK 26100, its `dxc.exe` for the built-in shaders), Rust 1.98.1.
 - Flags: release profile with fat LTO and 1 codegen unit, `-C target-cpu=x86-64-v3` (any AVX2 CPU).
 - Build ID inside the exe: `3f9eb900c40f-20261213150040`. SHA-256 of `vodka-win64/vodka.exe`: `6ea959e570e0679b5c2b896e3ae2ab1d4a51aa8871ed2a26cbfd8bd587d1203e`.
@@ -103,4 +103,4 @@ Your exe won't be byte-identical: it carries its own build ID and build paths.
 
 ## License
 
-GPL-3.0-or-later, as VODKA is (see `LICENSE`). The source of this exact build is in the release linked above.
+GPL-3.0-or-later, as VODKA is (see `LICENSE`). The source of this exact build is in `source-code/` (zip + password file).
